@@ -140,6 +140,12 @@ def main(argv=None) -> int:
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0,
                     help="обрезать train-переходы (0 = все)")
+    ap.add_argument("--offset", type=int, default=0,
+                    help="пропустить первые N train-переходов (чанки)")
+    ap.add_argument("--init-from", default="",
+                    help="продолжить с чекпоинта (чанки поверх таймаутов)")
+    ap.add_argument("--save-every-steps", type=int, default=0,
+                    help="сохранять чекпоинт каждые N шагов (страховка)")
     ap.add_argument("--val-limit", type=int, default=500)
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--batch-size", type=int, default=4)
@@ -174,7 +180,10 @@ def main(argv=None) -> int:
         out = [r for r in rows if split_map.get(str(r.get("mix_id"))) == name]
         return out[:int(limit)] if limit else out
 
-    train_rows = _split(transitions, "train", int(args.limit))
+    _all_train = _split(transitions, "train", 0)
+    _off = int(args.offset)
+    train_rows = _all_train[_off:_off + int(args.limit)] \
+        if int(args.limit) else _all_train[_off:]
     val_rows = _split(transitions, "val", int(args.val_limit))
 
     tokenizer = None
@@ -215,6 +224,16 @@ def main(argv=None) -> int:
             backbone="qwen", qwen_path=qpath, use_lora=bool(args.lora),
             gradient_checkpointing=not bool(args.no_grad_checkpoint),
             pool="isolated", pool_norm=True)
+    if str(getattr(args, "init_from", "") or ""):
+        payload = torch.load(str(args.init_from), map_location="cpu",
+                             weights_only=False)
+        sd = payload.get("state_dict") or {}
+        missing, unexpected = model.load_state_dict(sd, strict=False)
+        real_missing = [m for m in missing
+                        if not m.startswith("backbone.")]
+        print(f"init from {args.init_from}: loaded={len(sd)} "
+              f"missing_nonbackbone={len(real_missing)} "
+              f"unexpected={len(unexpected)}", flush=True)
     model = model.to(device)
     counts = model.param_counts()
     trainable = [p for p in model.parameters() if p.requires_grad]
@@ -279,6 +298,15 @@ def main(argv=None) -> int:
             total.backward()
             torch.nn.utils.clip_grad_norm_(trainable, 5.0)
             opt.step()
+            if int(args.save_every_steps) and \
+                    (steps_done + 1) % int(args.save_every_steps) == 0:
+                save_unified_checkpoint(
+                    Path(args.out), model,
+                    extra={"chunk_step": steps_done + 1,
+                           "offset": int(args.offset),
+                           "limit": int(args.limit)})
+                print(f"  checkpoint saved at step {steps_done + 1}",
+                      flush=True)
             loss_sum += float(total.item())
             rank_sum += float(rank_loss.item())
             align_sum += float(al.item())

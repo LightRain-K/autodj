@@ -94,6 +94,9 @@ def main(argv=None) -> int:
     ap.add_argument("--init-from", default="",
                     help="инициализировать обучаемую часть из чекпоинта "
                          "(например, после Raveform-претрейна)")
+    ap.add_argument("--heads-only", action="store_true",
+                    help="обучать только rank-голову (+LoRA, если включена), "
+                         "проекторы заморожены — бережный fine-tune")
     ap.add_argument("--data-dir", default="data")
     ap.add_argument("--splits-dir", default="data/taste_splits")
     ap.add_argument("--split-all", action="store_true",
@@ -164,6 +167,12 @@ def main(argv=None) -> int:
               f"unexpected={len(unexpected)}", flush=True)
         if real_missing:
             print("missing:", real_missing[:10], flush=True)
+    if bool(getattr(args, "heads_only", False)):
+        for n_, p in model.named_parameters():
+            if p.requires_grad and not (
+                    n_.startswith("rank_head_iso") or "lora_" in n_):
+                p.requires_grad_(False)
+        print("heads-only: обучаются rank_head_iso (+LoRA)", flush=True)
     model = model.to(device)
     counts = model.param_counts()
     trainable = [p for p in model.parameters() if p.requires_grad]
