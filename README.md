@@ -1,6 +1,73 @@
 # autodj
 
-Анализ музыкальной библиотеки для автоматического сведения. Шаг 1:
+Десктопное DJ-приложение (Windows, Python + Qt): анализ музыкальной
+библиотеки, автоматическое сведение и планирование сета, локальный
+LLM-дирижёр, управление светом по DMX (USB OpenDMX / Art-Net, есть
+симуляция без железа) и исследовательская единая мультимодальная
+модель **AUTODJ-1** (см. [AUTODJ1_PLAN.md](AUTODJ1_PLAN.md)).
+
+*Desktop DJ application: library analysis, auto-mixing, local LLM
+director, DMX lighting control (USB OpenDMX / Art-Net), and the
+AUTODJ-1 unified multimodal music model research track.*
+
+## Быстрый старт
+
+Требуется: Windows 10/11, Python 3.12, git. GPU NVIDIA ускоряет
+эмбеддинги и LLM, но не обязательна для базового анализа.
+
+```powershell
+git clone https://github.com/LightRain-K/autodj.git
+cd autodj
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt PySide6
+# PyTorch — по инструкции с https://pytorch.org под вашу видеокарту/CPU,
+# например CUDA-сборка:
+# .\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cu126
+
+# анализ своей папки с музыкой
+.\.venv\Scripts\python.exe -X utf8 -m autodj scan "D:\Music" --db library.db
+
+# приложение
+.\.venv\Scripts\python.exe -X utf8 -m autodj app --db library.db
+# или просто start.bat
+```
+
+Модели (необязательны для базового анализа; без них отключаются
+LLM-функции и эмбеддинги вкуса; в репозитории моделей нет):
+
+```powershell
+# Qwen3-4B (локальный LLM дирижёра и AUTODJ-1), ~8 ГБ
+huggingface-cli download Qwen/Qwen3-4B-Instruct-2507 --local-dir models/Qwen3-4B-Instruct-2507-HF
+# MERT (музыкальные эмбеддинги), bge-m3 (текст), CLAP (аудио-текст)
+huggingface-cli download m-a-p/MERT-v1-95M --local-dir models/MERT-v1-95M
+huggingface-cli download BAAI/bge-m3 --local-dir models/bge-m3
+huggingface-cli download laion/clap-htsat-unfused --local-dir models/clap-htsat-unfused
+```
+
+Путь к Qwen можно переопределить переменной `AUTODJ_QWEN_BASE`.
+Для 4B LLM также понадобятся `transformers`, `peft`, `accelerate`,
+`bitsandbytes`.
+
+DMX-свет работает с USB OpenDMX-интерфейсом (FT232, COM-порт) или
+Art-Net; без железа включается симуляция. Список портов и тест:
+`python -m autodj dmx`.
+
+## Структура репозитория
+
+| Путь | Что внутри |
+|---|---|
+| `autodj/` | ядро: анализ, движок сведения, Director, DMX/свет, AUTODJ-1 |
+| `autodj/desktop/` | Qt-интерфейс (главное окно, окно света, 3D-сцена) |
+| `autodj/autodj1/` | AUTODJ-1 v0 и unified-модель (`unified_model.py`) |
+| `tools/` | обучение, анализ корней, сборка датасетов, pretrain |
+| `tests/` | pytest (208 тестов: `python -m pytest tests -q`) |
+| `docs/STATUS.md` | актуальное состояние проекта |
+
+Музыка, базы данных, чекпоинты моделей и прочие данные **не входят**
+в репозиторий (см. `.gitignore`) — создаются локально из вашей папки
+с музыкой командой `scan` выше.
+
+## Анализ музыкальной библиотеки для автоматического сведения. Шаг 1:
 **анализатор** — превращает папку с треками в базу знаний, на которой дальше
 строятся автобиблиотека, планировщик сета и движок переходов.
 
