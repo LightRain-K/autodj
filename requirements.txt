@@ -1,0 +1,7 @@
+numpy>=2.0
+scipy>=1.11
+soundfile>=0.12
+librosa>=0.10
+soxr>=0.3
+# вывод DMX на USB-донгл (OpenDMX/Ярило) — нужен для Com-порта
+pyserial>=3.5

@@ -1,0 +1,634 @@
+{
+  "artnet": {
+    "enabled": false,
+    "host": "192.168.1.50",
+    "universe": 0
+  },
+  "dmx": {
+    "backend": "opendmx",
+    "port": "COM11",
+    "fps": 30
+  },
+  "video": {
+    "enabled": false,
+    "clips_dir": "media",
+    "on_transition": true
+  },
+  "fixtures": [
+    {
+      "name": "par-1",
+      "profile": "par_rgb_strobe",
+      "address": 1,
+      "invert": false,
+      "x": 0.1667,
+      "y": 0.82,
+      "z": 0.4,
+      "h": 0.18,
+      "universe": 1
+    },
+    {
+      "name": "par-2",
+      "profile": "par_rgb_strobe",
+      "address": 7,
+      "invert": false,
+      "x": 0.283,
+      "y": 0.8391,
+      "z": 0.4969,
+      "h": 0.1609,
+      "universe": 1
+    },
+    {
+      "name": "par-3",
+      "profile": "par_rgb_strobe",
+      "address": 13,
+      "invert": false,
+      "x": 0.8333,
+      "y": 0.82,
+      "z": 0.525,
+      "h": 0.18,
+      "universe": 1
+    },
+    {
+      "name": "par-4",
+      "profile": "par_rgb_strobe",
+      "address": 19,
+      "invert": false,
+      "x": 0.8,
+      "y": 0.82,
+      "z": 0.7,
+      "h": 0.18,
+      "universe": 1
+    },
+    {
+      "name": "spot-5",
+      "profile": "moving_head",
+      "address": 25,
+      "invert": false,
+      "x": 0.4025,
+      "y": 0.512,
+      "z": 0.8,
+      "h": 0.488,
+      "universe": 1
+    }
+  ],
+  "sequences": [
+    {
+      "name": "радуга",
+      "mode": "beat",
+      "transition": "fade",
+      "step_beats": 4.0,
+      "step_seconds": 2.0,
+      "stagger": 0.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.0,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.0833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.1667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.25,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.3333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.4167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.6667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.75,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.8333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.9167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "чейс",
+      "mode": "beat",
+      "transition": "cut",
+      "step_beats": 1.0,
+      "step_seconds": 2.0,
+      "stagger": 1.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.0,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.0,
+          "sat": 0.0,
+          "val": 0.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "строб",
+      "mode": "beat",
+      "transition": "cut",
+      "step_beats": 4.0,
+      "step_seconds": 2.0,
+      "stagger": 0.86,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.75,
+          "sat": 0.85,
+          "val": 1.0,
+          "strobe": 1.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "метеор",
+      "mode": "beat",
+      "transition": "cut",
+      "step_beats": 1.0,
+      "step_seconds": 2.0,
+      "stagger": 1.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.75,
+          "sat": 0.85,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.75,
+          "sat": 0.68,
+          "val": 0.55,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.75,
+          "sat": 0.425,
+          "val": 0.22,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.75,
+          "sat": 0.17,
+          "val": 0.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "радуга2",
+      "mode": "beat",
+      "transition": "fade",
+      "step_beats": 4.0,
+      "step_seconds": 2.0,
+      "stagger": 0.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.0,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.0833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.1667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.25,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.3333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.4167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.6667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.75,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.8333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.9167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "строб2",
+      "mode": "beat",
+      "transition": "cut",
+      "step_beats": 12.0,
+      "step_seconds": 2.0,
+      "stagger": 1.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.12,
+          "sat": 0.9,
+          "val": 1.0,
+          "strobe": 1.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "наполнение",
+      "mode": "beat",
+      "transition": "fade",
+      "step_beats": 2.0,
+      "step_seconds": 2.0,
+      "stagger": 0.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.58,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.58,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.58,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.58,
+          "sat": 1.0,
+          "val": 0.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "метеор2",
+      "mode": "beat",
+      "transition": "cut",
+      "step_beats": 1.0,
+      "step_seconds": 2.0,
+      "stagger": 1.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.12,
+          "sat": 0.9,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.12,
+          "sat": 0.72,
+          "val": 0.55,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.12,
+          "sat": 0.45,
+          "val": 0.22,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.12,
+          "sat": 0.18,
+          "val": 0.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "радуга3",
+      "mode": "beat",
+      "transition": "fade",
+      "step_beats": 4.0,
+      "step_seconds": 2.0,
+      "stagger": 0.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.0,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.0833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.1667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.25,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.3333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.4167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.6667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.75,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.8333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.9167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    },
+    {
+      "name": "радуга4",
+      "mode": "beat",
+      "transition": "fade",
+      "step_beats": 4.0,
+      "step_seconds": 2.0,
+      "stagger": 0.0,
+      "direction": "forward",
+      "steps": [
+        {
+          "hue": 0.0,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.0833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.1667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.25,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.3333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.4167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.5833,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.6667,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.75,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.8333,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        },
+        {
+          "hue": 0.9167,
+          "sat": 1.0,
+          "val": 1.0,
+          "strobe": 0.0,
+          "movement": 0.0
+        }
+      ]
+    }
+  ]
+}

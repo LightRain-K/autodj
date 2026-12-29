@@ -1,0 +1,37 @@
+# --- данные, junction-ы на D: и сгенерированные артефакты ---
+data/
+models/
+library.db*
+*.db-shm
+*.db-wal
+*.npz
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.safetensors
+*.joblib
+*.pkl
+*.jsonl
+*.zip
+*.flac
+*.wav
+*.mp3
+*.m4a
+*.log
+cookies.txt
+session.json
+app.json
+show.json.bak
+*.corrupt*
+
+# --- окружение и сборки ---
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+build/
+dist/
+*.egg-info/
+htmlcov/

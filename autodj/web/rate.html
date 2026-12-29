@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>autodj — оценка переходов</title>
+<style>
+  :root{--bg:#0e1015;--panel:#161a22;--line:#232936;--text:#e6e9f0;--dim:#8b93a7;
+        --accent:#8b7cff;--ok:#41d18b;--bad:#ff6b6b;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.5 "Segoe UI",system-ui,sans-serif;
+       height:100vh;display:flex;align-items:center;justify-content:center}
+  .card{width:min(760px,92vw);background:var(--panel);border:1px solid var(--line);
+        border-radius:16px;padding:26px 28px}
+  h1{font-size:17px;margin:0 0 4px;letter-spacing:.4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:18px}
+  .pair{display:flex;gap:14px;align-items:center;margin:14px 0}
+  .trk{flex:1;background:#10141c;border:1px solid var(--line);border-radius:10px;padding:12px}
+  .trk .lab{color:var(--dim);font-size:11px;letter-spacing:.6px}
+  .trk .nm{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .arrow{color:var(--accent);font-size:20px}
+  .style{display:inline-block;font-size:12px;border:1px solid var(--line);
+         border-radius:999px;padding:3px 10px;color:var(--accent);margin-left:8px}
+  audio{width:100%;margin:14px 0}
+  .votes{display:flex;gap:12px;margin-top:8px}
+  .why{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.4}
+  .reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .reasons button{font-size:12px;padding:4px 9px;border-radius:999px;
+                  background:#131a26;border:1px solid var(--line);color:var(--dim)}
+  .reasons button.on{background:#3a1d22;border-color:#ef6b6b;color:#ffb3b3}
+  .variants{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .variants button{font-size:12px;padding:6px 10px;border-radius:8px;
+                   background:#131a26;border:1px solid var(--line);color:var(--dim)}
+  .variants button.on{background:#1b2130;border-color:var(--accent);color:#e7eaf1}
+  .variants button small{color:var(--dim);margin-left:4px}
+  .modes{display:flex;gap:8px;margin-top:14px}
+  .modes button{flex:1;padding:8px 10px;font-size:13px;border-radius:9px}
+  .modes button.on{background:#1b2130;border-color:var(--accent);color:#e7eaf1}
+  #better{background:rgba(65,209,139,.14);border-color:#2a5e42;color:#9ff0c6}
+  #bothbad{background:rgba(255,107,107,.12);border-color:#5e2a2a;color:#ffb3b3}
+  button{flex:1;font:inherit;cursor:pointer;border-radius:12px;padding:14px;
+         border:1px solid var(--line);background:#1b2130;color:var(--text);font-size:16px}
+  button:hover{border-color:var(--accent)}
+  #good{background:rgba(65,209,139,.14);border-color:#2a5e42;color:#9ff0c6}
+  #bad{background:rgba(255,107,107,.12);border-color:#5e2a2a;color:#ffb3b3}
+  .meta{color:var(--dim);font-size:12px;margin-top:14px;display:flex;justify-content:space-between}
+  .loading{color:var(--dim);padding:40px 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>autodj — оценка переходов</h1>
+  <div class="sub">Собираем датасет для модели.
+    · <a href="/api/feedback/export" style="color:#8b7cff">скачать оценки (CSV)</a></div>
+
+  <div class="modes">
+    <button id="mode-compare">сравнение вариантов</button>
+    <button id="mode-recipe">сравнить рецепты</button>
+    <button id="mode-rate">оценка одного</button>
+  </div>
+
+  <div id="body" class="loading">готовлю переход…</div>
+
+  <div id="meta" class="meta" style="display:none">
+    <span id="stats">—</span>
+    <span id="hint">пробел — play/pause</span>
+  </div>
+</div>
+
+<audio id="au" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmtTime = s => {
+  const x = Math.max(0, Math.round(Number(s) || 0));
+  return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`;
+};
+const au = $('au');
+let cur = null;
+let mode = 'compare';
+const reasons = new Set();
+
+async function prepare(){
+  $('body').className = 'loading';
+  $('body').textContent = 'готовлю переход…';
+  $('meta').style.display = 'none';
+  const r = await fetch('/api/rate/prepare', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({mode})
+  });
+  const j = await r.json();
+  if (!j.ok){ $('body').textContent = 'ошибка: ' + (j.error || 'не вышло'); return; }
+  cur = j;
+  const vs = j.variants || [j];
+  const actions = mode !== 'rate' ? `
+    <div class="votes">
+      <button id="better">✅ этот лучше</button>
+      <button id="bothbad">оба плохие</button>
+      <button id="skip">пропустить</button>
+    </div>
+    <div class="reasons" id="badwhy" style="display:none">
+      <span style="font-size:12px;color:var(--dim);align-self:center">оба плохие, потому что:</span>
+      <button data-b="pair">треки не сочетаются</button>
+      <button data-b="point">не та точка/вход</button>
+      <button data-b="recipe">рецепт слабый</button>
+      <button data-b="cancel">отмена</button>
+    </div>` : `
+    <div class="votes">
+      <button id="good">👍 хорошо</button>
+      <button id="bad">👎 плохо</button>
+    </div>
+    <div class="reasons" id="reasons">
+      <button data-r="vocal">вокал</button>
+      <button data-r="key">ключ</button>
+      <button data-r="tempo">темп</button>
+      <button data-r="point">точка</button>
+      <button data-r="harsh">резко</button>
+      <button data-r="boring">скучно</button>
+    </div>`;
+  $('body').className = '';
+  $('body').innerHTML = `
+    <div class="pair">
+      <div class="trk"><div class="lab">УХОДИТ</div><div class="nm" title="${esc(j.a)}">${esc(j.a)}</div></div>
+      <div class="arrow">→</div>
+      <div class="trk"><div class="lab">ПРИХОДИТ</div><div class="nm" title="${esc(j.b)}">${esc(j.b)}</div>
+        <span class="style" id="stylechip">${esc(j.style)}</span></div>
+    </div>
+    <audio id="au" controls autoplay style="width:100%;margin:14px 0"></audio>
+    <div class="variants" id="variants">
+      ${vs.map((v, i) => {
+        const eff = (v.effects || []).join(' + ') || (v.why || []).join(' · ');
+        const rs = v.ranker != null ? `ranker ${Math.round(v.ranker * 100)}%` : 'ranker —';
+        const ls = v.linear != null ? `линейка ${Math.round(v.linear * 100)}%` : '';
+        const ps = v.point_score != null
+          ? `точка ${Math.round(v.point_score * 100)}%` : '';
+        const kl = v.clip_score != null
+          ? `клип ${Math.round(v.clip_score * 100)}%` : '';
+        const entry = v.entry || 'mix_in';
+        const en = entry === 'mix_in' ? 'вход mix_in' : `вход ${entry.replace('mix_in', '')}`;
+        return `<button data-v="${i}" class="${i === 0 ? 'on' : ''}"
+          title="${esc(eff + ' · ' + en + ' · ' + rs + (ls ? ' · ' + ls : '') + (ps ? ' · ' + ps : '') + (kl ? ' · ' + kl : ''))}">
+          вариант ${i + 1}: ${esc(v.style)} · ${fmtTime(v.point)} · ${esc(en)}
+          ${v.score != null ? `<small>${Math.round(v.score * 100)}%</small>` : ''}
+        </button>`;
+      }).join('')}
+    </div>
+    ${actions}
+    <div class="why" id="why"></div>`;
+  const a = $('au');
+  function show(i){
+    const v = vs[i];
+    cur = v;
+    a.src = v.url;
+    a.play().catch(() => {});
+    $('stylechip').textContent = v.style;
+    $('why').textContent = (v.why && v.why.length)
+      ? ('движок: ' + v.why.join(' · ')) : '';
+    $('stats').textContent = `клип ${v.duration} с · ${v.style}`
+      + (v.score != null ? ` · оценка модели ${Math.round(v.score * 100)}%` : '')
+      + (j.model ? ` · ${j.model}` : '')
+      + (j.stats ? ` · оценено ${j.stats.total} (👍 ${j.stats.good})` : '');
+    document.querySelectorAll('#variants button').forEach((b, k) =>
+      b.classList.toggle('on', k === i));
+  }
+  document.querySelectorAll('#variants button').forEach(b => {
+    b.onclick = () => show(+b.dataset.v);
+  });
+  show(0);
+  reasons.clear();
+  if (mode !== 'rate') {
+    $('better').onclick = () => compare(cur, vs.filter(v => v !== cur));
+    $('bothbad').onclick = () => { $('badwhy').style.display = 'flex'; };
+    $('skip').onclick = () => prepare();
+    document.querySelectorAll('#badwhy button').forEach(b => {
+      b.onclick = () => {
+        const why = b.dataset.b;
+        if (why === 'cancel'){ $('badwhy').style.display = 'none'; return; }
+        compare(null, vs, why);
+      };
+    });
+  } else {
+    $('good').onclick = () => vote(1);
+    $('bad').onclick = () => vote(0);
+    document.querySelectorAll('#reasons button').forEach(b => {
+      b.onclick = () => {
+        b.classList.toggle('on');
+        if (b.classList.contains('on')) reasons.add(b.dataset.r);
+        else reasons.delete(b.dataset.r);
+      };
+    });
+  }
+  $('meta').style.display = 'flex';
+  $('hint').textContent = mode === 'rate'
+    ? '1/2 - 👍/👎 · пробел - play'
+    : (mode === 'recipe'
+      ? '1/2 - рецепт · Enter - лучше · 0 - оба плохие'
+      : '1/2 - вариант · Enter - лучше · 0 - оба плохие');
+  document.onkeydown = e => {
+    if (e.code === 'Space'){ e.preventDefault(); a.paused ? a.play() : a.pause(); }
+    if (mode === 'rate' && e.key === '1') vote(1);
+    if (mode === 'rate' && e.key === '2') vote(0);
+    if (mode === 'compare' || mode === 'recipe'){
+      if (e.key === '1' && vs[0]) show(0);
+      if (e.key === '2' && vs[1]) show(1);
+      if (e.key === 'Enter' && cur) compare(cur, vs.filter(v => v !== cur));
+      if (e.key === '0') {
+        const el = $('badwhy');
+        if (el) el.style.display = 'flex';
+      }
+    }
+  };
+}
+
+async function vote(v){
+  if (!cur) return;
+  const r = await fetch('/api/rate/vote', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({pair_id: cur.pair_id, record: cur.record,
+                          a_id: cur.a_id, b_id: cur.b_id,
+                          style: cur.style, vote: v,
+                          reasons: Array.from(reasons)})
+  });
+  const j = await r.json();
+  if (j.ok && j.stats){
+    $('stats').textContent = `оценено ${j.stats.total} · 👍 ${j.stats.good}`;
+  }
+  prepare();
+}
+
+async function compare(winner, losers, bothBad){
+  const body = {
+    winner: winner ? winner.record : null,
+    losers: (losers || []).map(v => v.record),
+    both_bad: bothBad || null
+  };
+  await fetch('/api/rate/vote', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  prepare();
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function setMode(m){
+  mode = m;
+  document.querySelectorAll('.modes button').forEach(b => {
+    b.classList.toggle('on',
+      (m === 'compare' && b.id === 'mode-compare') ||
+      (m === 'recipe' && b.id === 'mode-recipe') ||
+      (m === 'rate' && b.id === 'mode-rate'));
+  });
+  prepare();
+}
+document.getElementById('mode-compare').onclick = () => setMode('compare');
+document.getElementById('mode-recipe').onclick = () => setMode('recipe');
+document.getElementById('mode-rate').onclick = () => setMode('rate');
+
+setMode('compare');
+</script>
+</body>
+</html>
