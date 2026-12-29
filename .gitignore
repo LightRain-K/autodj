@@ -1,5 +1,11 @@
 # --- данные, junction-ы на D: и сгенерированные артефакты ---
 data/
+# корневые junction-ы на D: (не добавлять ни при каких условиях)
+/clips/
+/listening/
+/music/
+/out/
+/real_clips/
 models/
 library.db*
 *.db-shm
