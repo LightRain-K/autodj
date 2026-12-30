@@ -97,6 +97,10 @@ def main(argv=None) -> int:
     ap.add_argument("--pool", default="isolated",
                     choices=("sep", "mean", "isolated"),
                     help="режим представления трека (по умолчанию isolated)")
+    ap.add_argument("--no-pool-norm", action="store_true",
+                    help="выключить LayerNorm на пулинге")
+    ap.add_argument("--clip", type=float, default=5.0,
+                    help="grad clip norm (по умолчанию 5.0)")
     ap.add_argument("--heads-only", action="store_true",
                     help="обучать только rank-голову (+LoRA, если включена), "
                          "проекторы заморожены — бережный fine-tune")
@@ -152,12 +156,13 @@ def main(argv=None) -> int:
     if args.tiny:
         model = UnifiedAutodj1(backbone="tiny", mert_dim=bank.mert_dim,
                                d_model=256, n_heads=4, n_layers=2,
-                               pool=str(args.pool), pool_norm=True)
+                               pool=str(args.pool),
+                               pool_norm=not bool(args.no_pool_norm))
     else:
         model = UnifiedAutodj1(backbone="qwen", qwen_path=qpath,
                                use_lora=bool(args.lora),
                                mert_dim=bank.mert_dim, pool=str(args.pool),
-                               pool_norm=True)
+                               pool_norm=not bool(args.no_pool_norm))
     if str(getattr(args, "init_from", "") or ""):
         payload = torch.load(str(args.init_from), map_location="cpu",
                              weights_only=False)
@@ -214,7 +219,7 @@ def main(argv=None) -> int:
             out = model(b)
             loss = crit(out["rank_logits"], b["labels"])
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(trainable, 5.0)
+            torch.nn.utils.clip_grad_norm_(trainable, float(args.clip))
             opt.step()
             loss_sum += float(loss.item())
             steps += 1
