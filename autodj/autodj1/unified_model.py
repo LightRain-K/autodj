@@ -446,6 +446,9 @@ class UnifiedAutodj1(nn.Module):
             anchor_h = hidden[:, anchor_sep_pos]
             cand_h = torch.stack(
                 [hidden[:, p] for p in cand_sep_positions], dim=1)  # [B, N, d]
+            if self.pool_norm_enabled:
+                anchor_h = self.pool_norm(anchor_h)
+                cand_h = self.pool_norm(cand_h)
         rank_logits = self.rank_head(cand_h).squeeze(-1)
         trans_feat = torch.cat(
             [anchor_h.unsqueeze(1).expand(b, n, d), cand_h], dim=-1)

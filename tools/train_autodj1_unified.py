@@ -94,6 +94,9 @@ def main(argv=None) -> int:
     ap.add_argument("--init-from", default="",
                     help="инициализировать обучаемую часть из чекпоинта "
                          "(например, после Raveform-претрейна)")
+    ap.add_argument("--pool", default="isolated",
+                    choices=("sep", "mean", "isolated"),
+                    help="режим представления трека (по умолчанию isolated)")
     ap.add_argument("--heads-only", action="store_true",
                     help="обучать только rank-голову (+LoRA, если включена), "
                          "проекторы заморожены — бережный fine-tune")
@@ -149,11 +152,11 @@ def main(argv=None) -> int:
     if args.tiny:
         model = UnifiedAutodj1(backbone="tiny", mert_dim=bank.mert_dim,
                                d_model=256, n_heads=4, n_layers=2,
-                               pool="isolated", pool_norm=True)
+                               pool=str(args.pool), pool_norm=True)
     else:
         model = UnifiedAutodj1(backbone="qwen", qwen_path=qpath,
                                use_lora=bool(args.lora),
-                               mert_dim=bank.mert_dim, pool="isolated",
+                               mert_dim=bank.mert_dim, pool=str(args.pool),
                                pool_norm=True)
     if str(getattr(args, "init_from", "") or ""):
         payload = torch.load(str(args.init_from), map_location="cpu",
@@ -211,7 +214,7 @@ def main(argv=None) -> int:
             out = model(b)
             loss = crit(out["rank_logits"], b["labels"])
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(trainable, 2.0)
+            torch.nn.utils.clip_grad_norm_(trainable, 5.0)
             opt.step()
             loss_sum += float(loss.item())
             steps += 1
