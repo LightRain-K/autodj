@@ -82,11 +82,16 @@ def schedule_anchor_transition(mixer, a_meta: dict, b_meta: dict,
     bpm_a = float(a_meta.get("bpm") or 120.0) * max(0.01, a_deck.rate)
     bpm_b = float(b_meta.get("bpm") or 120.0)
     raw = bpm_a / bpm_b if bpm_b > 0 else 1.0
+    stems_on = bool(getattr(a_deck, "st_on", False)
+                    or getattr(b_deck, "st_on", False))
+    # keylock доступен (не стемы и не выключен пользователем): точная
+    # синхронизация до ±5%; иначе питч слышен — клампим ±2.5%, а расхождение
+    # бочек за длинный фейд не даём копиться выбором короткого перехода выше.
+    keylock_ok = bool(getattr(b_deck, "keylock", True)) and not stems_on
     if os.environ.get("AUTODJ_NO_STRETCH"):
         rate_b = 1.0
     elif abs(raw - 1.0) <= 0.05:
-        # без keylock (стем-режим) слышен питч: подгоняем максимум на ±2.5%
-        rate_b = min(1.025, max(0.975, raw))
+        rate_b = raw if keylock_ok else min(1.025, max(0.975, raw))
     else:
         rate_b = 1.0
     now = mixer.samples / mixer.sr
@@ -380,8 +385,11 @@ def schedule_transition(mixer, a_meta: dict, b_meta: dict, point: float,
         mixer.schedule_filter(b_which, at_out, fade_len,
                               float(f_b[0]), float(f_b[1]))
     if recipe.get("low_cut_a"):
-        mixer.schedule_eq(which, at_out, max(0.2, fade_len * 0.8),
-                          0, 0.0, -24.0)
+        # своп баса — БЫСТРО и в середине фейда (музыкальная граница),
+        # а не долгое ослабление с самого начала: иначе суммарный бас
+        # проваливается на несколько дБ в середине перехода
+        mixer.schedule_eq(which, at_out + fade_len * 0.45,
+                          max(0.2, fade_len * 0.35), 0, 0.0, -24.0)
     echo = recipe.get("echo")
     if echo:
         mix, fb, lead_bars = echo

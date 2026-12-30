@@ -382,6 +382,7 @@ class Deck:
         self._ctrl = 0
         self.pending: dict | None = None
         self.fade_in = 0
+        self._fade_total = 0
         self._stop_rem = 0
         self._stop_len = 1
         self.echo_mix = 0.0
@@ -732,23 +733,38 @@ class Deck:
             if t0 > g1:
                 self.gate = None
 
-        # после перемотки — короткий фейд, чтобы не щёлкало
+        # после перемотки — короткий фейд, чтобы не щёлкало; огибающая
+        # идёт НЕПРЕРЫВНО через блоки (раньше linspace(0..1) на каждый
+        # 256-сэмпловый блок давал щелчки на границах блоков)
         if self.fade_in > 0:
-            nf = min(int(frames), int(self.fade_in))
+            nf = min(out.shape[0], int(self.fade_in))
             if nf > 0:
-                out[:nf] *= np.linspace(0.0, 1.0, nf,
-                                        dtype=np.float32)[:, None]
+                total = int(getattr(self, "_fade_total", 0) or 0)
+                if self.fade_in > total:
+                    total = int(self.fade_in)
+                self._fade_total = total
+                start_lvl = 1.0 - float(self.fade_in) / float(max(1, total))
+                idx = np.arange(nf, dtype=np.float32) + 1.0
+                env = start_lvl + idx / float(max(1, total))
+                out[:nf] *= env[:, None]
                 self.fade_in -= nf
+                if self.fade_in <= 0:
+                    self.fade_in = 0
+                    self._fade_total = 0
         if self._stop_rem > 0:
             nf = min(out.shape[0], int(self._stop_rem))
             if nf > 0:
-                g0 = float(self._stop_rem) / float(max(1, self._stop_len))
-                env = np.linspace(g0, 0.0, nf, endpoint=False,
-                                  dtype=np.float32)
-                out[:nf] *= env[:, None]
+                idx = np.arange(nf, dtype=np.float32)
+                env = ((float(self._stop_rem) - idx)
+                       / float(max(1, self._stop_len)))
+                out[:nf] *= np.clip(env, 0.0, 1.0).astype(np.float32)[:, None]
                 self._stop_rem -= nf
             if self._stop_rem <= 0:
                 self._stop_rem = 0
+                # остаток блока после конца затухания — тишина, а не
+                # воспроизведение на полной громкости (был щелчок/всплеск)
+                if 0 <= nf < out.shape[0]:
+                    out[nf:] = 0.0
                 self.playing = False
 
         return (out * self.gain * self.auto_gain * self.norm_gain).astype(np.float32)
@@ -780,6 +796,7 @@ class Deck:
         self.dirty = True
         self.pending = None
         self.fade_in = 0
+        self._fade_total = 0
         self._stop_rem = 0
         self.loop = None
         self.gate = None

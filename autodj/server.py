@@ -327,7 +327,11 @@ def _render_live_pair(a: dict, b: dict, point: float,
         at_seconds=point, xfade_bars=8, which="A", variant=variant,
         entry=entry,
     )
-    total = max(4.0, min(before + after, point + after - start))
+    # клип обязан содержать переход ЦЕЛИКОМ: before — до точки, затем весь
+    # фейд, затем after. Раньше after считался от точки, и на переходах
+    # длиннее after конец сведения физически не попадал в оценку.
+    fade_s = float(recipe.get("fade") or 0.0)
+    total = max(4.0, before + fade_s + after)
     need = int(total * sr)
     chunks = []
     got = 0
@@ -662,6 +666,7 @@ def _rate_prepare(mode: str = "rate", _attempt: int = 0) -> dict:
         raise ValueError("не удалось предложить варианты")
 
     variants = []
+    _seen_hashes: set[str] = set()
     before, after = ((6.0, 8.0) if mode in ("compare", "recipe")
                      else (8.0, 10.0))
     for i, cand in enumerate(cands):
@@ -678,6 +683,20 @@ def _rate_prepare(mode: str = "rate", _attempt: int = 0) -> dict:
         except Exception as e:  # noqa: BLE001
             print(f"rate render: {type(e).__name__}: {e}")
             continue
+        # одинаковые варианты под разными стилями — бессмысленное сравнение:
+        # пропускаем дубликат, если хотя бы один вариант уже сохранён
+        try:
+            import hashlib
+
+            _h = hashlib.md5(
+                (OUT_DIR / clip_name).read_bytes()).hexdigest()
+        except Exception:  # noqa: BLE001
+            _h = ""
+        if _h and variants and _h in _seen_hashes:
+            print(f"rate render: duplicate clip {_h[:8]} skipped")
+            continue
+        if _h:
+            _seen_hashes.add(_h)
         try:
             from .audit import metrics as audit_metrics
 
