@@ -222,8 +222,6 @@ def schedule_anchor_transition(mixer, a_meta: dict, b_meta: dict,
     current_x = 0.0 if which == "A" else 1.0
     if hasattr(mixer, "schedule_snap"):
         mixer.schedule_snap(at_out + 0.005, current_x)
-    target_fade = 1.0 if which == "A" else 0.0
-    mixer.schedule_fade(at_out + 0.01, target_fade, fade)
     q = 7
     ga, gb, ea, eb = curve(arch, q)
     opt = joint.get("opt_eq") or {}
@@ -252,6 +250,30 @@ def schedule_anchor_transition(mixer, a_meta: dict, b_meta: dict,
                 mixer.schedule_eq(which, t, seg, band, a0, a1)
             if abs(b0) + abs(b1) > 0.2:
                 mixer.schedule_eq(b_which, t, seg, band, b0, b1)
+    # Форма кроссфейда — по кривым архетипа ga/gb (сегментные фейды
+    # фейдера; раньше ga/gb вычислялись и выбрасывались, работал общий
+    # линейный кроссфейдер). Для equal-power архетипов acos/asin дают
+    # одну и ту же позицию; у echo_drop_cut берём среднее двух оценок.
+    _seg_ok = True
+    for i in range(1, q):
+        ga_i = float(min(1.0, max(0.0, ga[i])))
+        gb_i = float(min(1.0, max(0.0, gb[i])))
+        if which == "A":
+            xi = 0.5 * (math.acos(ga_i) + math.asin(gb_i)) / (math.pi / 2)
+        else:
+            xi = 0.5 * (math.asin(ga_i) + math.acos(gb_i)) / (math.pi / 2)
+        if i == q - 1:
+            xi = 1.0 if which == "A" else 0.0
+        if _seg_ok:
+            try:
+                mixer.schedule_fade(at_out + 0.01 + (i - 1) * seg,
+                                    float(xi), seg, replace=(i == 1))
+                continue
+            except TypeError:
+                _seg_ok = False  # фейковый/старый миксер без replace=
+        mixer.schedule_fade(at_out + 0.01,
+                            1.0 if which == "A" else 0.0, fade)
+        break
     if arch == "filter_blend":
         mixer.schedule_filter(which, at_out, fade, 0.0, 0.95)
         mixer.schedule_filter(b_which, at_out, fade, 0.95, 0.0)

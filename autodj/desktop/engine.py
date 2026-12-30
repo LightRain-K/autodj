@@ -24,7 +24,7 @@ from scipy.signal import sosfilt
 SR = 44100
 BLOCK = 2048  # увеличен для USB-карт (Behringer и т.п.); было 1024
 TARGET_RMS = 0.09
-LIMIT_CEILING = 0.98
+LIMIT_CEILING = 0.89  # ≈ −1 dB (true-peak цель внешнего аудита)
 _DEBUG = bool(os.environ.get("AUTODJ_DEBUG"))
 
 
@@ -1070,7 +1070,7 @@ class Mixer:
         self.error: str | None = None
         self.exclusive = False
         self.samples = 0
-        self._fade: dict | None = None
+        self._fades: list[dict] = []
         self._filter_ramps: list[dict] = []
         self._rec = None
         self._rec_path: str | None = None
@@ -1078,6 +1078,8 @@ class Mixer:
         self.clip = 0
         self.limiter_hits = 0
         self.clip_until = 0
+        self._la_buf: np.ndarray | None = None
+        self._la_len = max(1, int(0.005 * self.sr))
         self.pre_peak = 0.0
         self._lim = 1.0
         self._lim_prev = 1.0
@@ -1139,13 +1141,17 @@ class Mixer:
 
     @_locked
     def schedule_fade(self, at_seconds: float, target: float,
-                      seconds: float) -> None:
-        self._fade = {
+                      seconds: float, replace: bool = True) -> None:
+        # replace=True (старое поведение): новый фейд отменяет прежние.
+        # Сегментные фейды архетипов передают replace=False для продолжения.
+        if replace:
+            self._fades.clear()
+        self._fades.append({
             "at": int(at_seconds * self.sr),
             "dur": max(1, int(seconds * self.sr)),
             "from": None,
             "to": float(target),
-        }
+        })
 
     @_locked
     def schedule_snap(self, at_seconds: float, value: float) -> None:
@@ -1220,7 +1226,7 @@ class Mixer:
 
     @_locked
     def fade_active(self) -> bool:
-        return self._fade is not None
+        return bool(self._fades)
 
     def _clear_ramp_lists(self) -> None:
         self._filter_ramps.clear()
@@ -1239,9 +1245,8 @@ class Mixer:
     def cancel_pending(self) -> bool:
         """Отменяет ещё не начавшийся переход (например, после перемотки)."""
         with self.lock:
-            f = self._fade
-            if f is not None and self.samples < f["at"]:
-                self._fade = None
+            if self._fades and self.samples < self._fades[0]["at"]:
+                self._fades.clear()
                 self._clear_ramp_lists()
                 for deck in (self.A, self.B):
                     deck.reset_fx()
@@ -1254,8 +1259,8 @@ class Mixer:
     def cancel_fade(self) -> bool:
         """Отменяет запланированный ИЛИ уже идущий фейд/переход."""
         with self.lock:
-            had = self._fade is not None
-            self._fade = None
+            had = bool(self._fades)
+            self._fades.clear()
             self._clear_ramp_lists()
             for deck in (self.A, self.B):
                 deck.reset_fx()
@@ -1267,7 +1272,8 @@ class Mixer:
     def reset_transport(self) -> None:
         """Полный сброс переходных планов/эффектов перед ручным стартом/стопом."""
         with self.lock:
-            self._fade = None
+            self._fades.clear()
+            self._la_buf = None
             self._clear_ramp_lists()
             for deck in (self.A, self.B):
                 deck.loop = None
@@ -1431,14 +1437,14 @@ class Mixer:
                 self.xfade = s["to"]
                 self._snaps = [x for x in self._snaps if x is not s]
 
-        f = self._fade
-        if f is not None and self.samples >= f["at"]:
-            if f.get("from") is None:
-                f["from"] = self.xfade
-            k = min(1.0, (self.samples - f["at"]) / f["dur"])
-            self.xfade = f["from"] + (f["to"] - f["from"]) * k
-            if k >= 1.0:
-                self._fade = None
+        for f in list(self._fades):
+            if self.samples >= f["at"]:
+                if f.get("from") is None:
+                    f["from"] = self.xfade
+                k = min(1.0, (self.samples - f["at"]) / f["dur"])
+                self.xfade = f["from"] + (f["to"] - f["from"]) * k
+                if k >= 1.0:
+                    self._fades.remove(f)
 
         for fr in list(self._filter_ramps):
             if self.samples < fr["at"]:
@@ -1538,16 +1544,32 @@ class Mixer:
         out *= self.master
         if not np.all(np.isfinite(out)):
             out = np.nan_to_num(out, nan=0.0, posinf=1.0, neginf=-1.0)
-        pre = float(np.max(np.abs(out))) if out.size else 0.0
-        self.pre_peak = pre
-        if pre > LIMIT_CEILING:
-            # мгновенная атака на весь sub-block ровно на целевой gain:
-            # потолок соблюдён, без пере-ослабления и ступеньки на след. блоке
-            self.limiter_hits += 1
+        # look-ahead: выход задержан на _la_len сэмплов (~5 мс); пик
+        # считаем по объединённому окну (буфер + текущий блок), поэтому
+        # gain атаки успевает прийти к целевому значению до пика и
+        # применяется рампой внутри блока, а не ступенькой.
+        la = self._la_len
+        if self._la_buf is None or self._la_buf.shape[0] != la:
+            self._la_buf = np.zeros((la, 2), dtype=np.float32)
+        combined = np.vstack([self._la_buf, out])
+        delayed = combined[:out.shape[0]].copy()
+        self._la_buf = combined[out.shape[0]:].copy()
+        peak_la = float(np.max(np.abs(combined))) if combined.size else 0.0
+        self.pre_peak = peak_la
+        out = delayed
+        if peak_la > LIMIT_CEILING:
+            target = LIMIT_CEILING / peak_la
+            if target < self._lim:
+                self.limiter_hits += 1
             self.clip_until = self.samples + int(1.5 * self.sr)
-            target = LIMIT_CEILING / pre
+            g0 = self._lim_prev
+            if out.shape[0] > 1:
+                ramp = np.linspace(g0, target, out.shape[0],
+                                   dtype=np.float32)[:, None]
+                out *= ramp
+            else:
+                out *= target
             self._lim = target
-            out *= target
         else:
             # плавное восстановление после атаки
             self._lim += (1.0 - self._lim) * 0.06
